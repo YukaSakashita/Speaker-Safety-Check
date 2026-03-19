@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>スピーカー安全判定</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@400;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg:           #0b0c10;
+      --surface:      #14161e;
+      --surface2:     #1e2130;
+      --surface3:     #191c27;
+      --border:       #2a2e42;
+      --text:         #e0e4f0;
+      --text-muted:   #606880;
+      --accent:       #3a6fff;
+      --accent-dim:   rgba(58,111,255,0.18);
+      --accent-glow:  rgba(58,111,255,0.3);
+      --ok:           #00e676;
+      --ok-bg:        rgba(0,230,118,0.08);
+      --ok-border:    rgba(0,230,118,0.5);
+      --ok-glow:      rgba(0,230,118,0.4);
+      --warn:         #ff9100;
+      --warn-bg:      rgba(255,145,0,0.08);
+      --warn-border:  rgba(255,145,0,0.5);
+      --warn-glow:    rgba(255,145,0,0.4);
+      --danger:       #ff1744;
+      --danger-bg:    rgba(255,23,68,0.08);
+      --danger-border:rgba(255,23,68,0.5);
+      --danger-glow:  rgba(255,23,68,0.4);
+      --add:          #00bcd4;
+      --add-glow:     rgba(0,188,212,0.3);
+      --r:            8px;
+      --t:            0.18s ease;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Noto Sans JP', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      background-image:
+        linear-gradient(rgba(58,111,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(58,111,255,0.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+
+    /* ヘッダー */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .hdr-icon {
+      width: 36px; height: 36px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 0 14px var(--accent-glow);
+      flex-shrink: 0;
+    }
+    .hdr-text h1 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(17px, 5vw, 24px);
+      letter-spacing: 2px;
+      color: #fff;
+      line-height: 1;
+    }
+    .hdr-text p {
+      font-size: 9px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      font-family: 'Share Tech Mono', monospace;
+      letter-spacing: 1px;
+    }
+
+    /* タブ */
+    .tab-nav {
+      display: flex;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 12px;
+    }
+    .tab-btn {
+      padding: 10px 14px;
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 13px;
+      letter-spacing: 2px;
+      cursor: pointer;
+      transition: color var(--t), border-color var(--t);
+      white-space: nowrap;
+    }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-btn:hover:not(.active) { color: var(--text); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* メイン */
+    main {
+      max-width: 540px;
+      margin: 0 auto;
+      padding: 16px 14px 80px;
+    }
+
+    /* カード */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 12px;
+      letter-spacing: 3px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    /* フォーム */
+    .field { margin-bottom: 10px; }
+    .field:last-child { margin-bottom: 0; }
+    label {
+      display: block;
+      font-size: 9px;
+      font-family: 'Share Tech Mono', monospace;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    select {
+      width: 100%;
+      padding: 11px 36px 11px 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      color: var(--text);
+      font-family: 'Noto Sans JP', sans-serif;
+      font-size: 14px;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23606880'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      cursor: pointer;
+      transition: border-color var(--t), box-shadow var(--t);
+    }
+    select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-dim);
+    }
+    .row2 { display: flex; gap: 8px; }
+    .row3 { display: flex; gap: 8px; }
+    .col  { flex: 1; }
+    .iw   { position: relative; }
+    input[type="number"], input[type="text"] {
+      width: 100%;
+      padding: 11px 38px 11px 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      color: var(--text);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 14px;
+      transition: border-color var(--t), box-shadow var(--t);
+    }
+    input[type="text"] { padding-right: 12px; font-family: 'Noto Sans JP', sans-serif; }
+    input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-dim);
+    }
+    input.modified { border-color: var(--warn); }
+    .unit {
+      position: absolute;
+      right: 10px; top: 50%;
+      transform: translateY(-50%);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 9px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    /* フィルター */
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .filter-row label { margin-bottom: 0; white-space: nowrap; flex-shrink: 0; }
+    .filter-row select { font-size: 12px; padding: 8px 30px 8px 10px; }
+
+    /* 自動判定バッジ */
+    .auto-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+    .auto-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--border);
+      flex-shrink: 0;
+      transition: background var(--t), box-shadow var(--t);
+    }
+    .auto-dot.active {
+      background: var(--ok);
+      box-shadow: 0 0 6px var(--ok-glow);
+      animation: pulse 1.8s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 5px var(--ok-glow); }
+      50%       { box-shadow: 0 0 12px var(--ok); }
+    }
+
+    /* 結果エリア */
+    #result-area {
+      visibility: hidden;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s;
+    }
+    #result-area.visible {
+      visibility: visible;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* サブ判定バッジ */
+    .sub-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .sub-badge {
+      flex: 1;
+      border-radius: var(--r);
+      padding: 10px 8px;
+      text-align: center;
+      border: 1px solid transparent;
+      transition: background 0.25s, border-color 0.25s, box-shadow 0.25s;
+    }
+    .sb-key {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 8px;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .sb-val {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(20px, 5.5vw, 26px);
+      letter-spacing: 2px;
+      line-height: 1;
+      transition: color 0.25s;
+    }
+    .sb-note {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 8px;
+      margin-top: 3px;
+      opacity: 0.85;
+      line-height: 1.4;
+    }
+    .sb-ok     { background: var(--ok-bg);     border-color: var(--ok-border);     box-shadow: 0 0 10px var(--ok-glow);     }
+    .sb-ok     .sb-val, .sb-ok     .sb-note { color: var(--ok);     }
+    .sb-warn   { background: var(--warn-bg);   border-color: var(--warn-border);   box-shadow: 0 0 10px var(--warn-glow);   }
+    .sb-warn   .sb-val, .sb-warn   .sb-note { color: var(--warn);   }
+    .sb-danger { background: var(--danger-bg); border-color: var(--danger-border); box-shadow: 0 0 10px var(--danger-glow); }
+    .sb-danger .sb-val, .sb-danger .sb-note { color: var(--danger); }
+    .sb-none   { background: var(--surface2);  border-color: var(--border); }
+    .sb-none   .sb-val, .sb-none   .sb-note { color: var(--text-muted); }
+
+    /* 仕切り */
+    .divider { height: 1px; background: var(--border); margin: 12px 0; }
+
+    /* 最終判定 */
+    .final-card {
+      border-radius: var(--r);
+      padding: 20px 16px 16px;
+      text-align: center;
+      border: 1px solid transparent;
+      transition: background 0.25s, border-color 0.25s, box-shadow 0.25s;
+    }
+    .final-pre {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 2px;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+    .final-label {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(56px, 16vw, 84px);
+      line-height: 1;
+      letter-spacing: 6px;
+      margin-bottom: 4px;
+      transition: color 0.25s;
+    }
+    .reason-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+    .reason-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      font-family: 'Noto Sans JP', sans-serif;
+      font-size: 12px;
+      line-height: 1.5;
+      text-align: left;
+      padding: 5px 8px;
+      border-radius: 4px;
+      background: rgba(0,0,0,0.2);
+      transition: color 0.25s;
+    }
+    .reason-icon { font-size: 11px; flex-shrink: 0; margin-top: 2px; }
+    .fc-ok {
+      background: var(--ok-bg); border-color: var(--ok-border); box-shadow: 0 0 28px var(--ok-glow);
+    }
+    .fc-ok .final-label { color: var(--ok); text-shadow: 0 0 20px var(--ok-glow); }
+    .fc-ok .reason-item { color: var(--ok); }
+    .fc-warn {
+      background: var(--warn-bg); border-color: var(--warn-border); box-shadow: 0 0 28px var(--warn-glow);
+    }
+    .fc-warn .final-label { color: var(--warn); text-shadow: 0 0 20px var(--warn-glow); }
+    .fc-warn .reason-item { color: var(--warn); }
+    .fc-danger {
+      background: var(--danger-bg); border-color: var(--danger-border); box-shadow: 0 0 28px var(--danger-glow);
+      animation: dangerPulse 1.4s ease-in-out infinite;
+    }
+    .fc-danger .final-label { color: var(--danger); text-shadow: 0 0 20px var(--danger-glow); }
+    .fc-danger .reason-item { color: var(--danger); }
+    @keyframes dangerPulse {
+      0%, 100% { box-shadow: 0 0 28px var(--danger-glow); }
+      50%       { box-shadow: 0 0 52px rgba(255,23,68,0.65); }
+    }
+
+    /* 比率バー */
+    .ratio-wrap { margin-top: 12px; }
+    .ratio-head {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 9px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .ratio-track {
+      width: 100%; height: 7px;
+      background: var(--surface2);
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+    .ratio-track::before, .ratio-track::after {
+      content: ''; position: absolute; top: 0; bottom: 0; width: 2px; z-index: 2;
+    }
+    .ratio-track::before { left: 90%;  background: rgba(255,145,0,0.5); }
+    .ratio-track::after  { left: 99%;  background: rgba(255,23,68,0.5); }
+    .ratio-fill {
+      height: 100%; border-radius: 4px;
+      transition: width 0.35s cubic-bezier(0.22,1,0.36,1), background 0.25s;
+      max-width: 100%;
+    }
+
+    /* 詳細スコア */
+    .score-table { margin-top: 12px; }
+    .score-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 0; border-bottom: 1px solid rgba(42,46,66,0.6);
+    }
+    .score-row:last-child { border-bottom: none; }
+    .sc-key { color: var(--text-muted); font-family: 'Share Tech Mono', monospace; font-size: 9px; letter-spacing: 1px; }
+    .sc-val { font-family: 'Share Tech Mono', monospace; font-weight: 700; font-size: 12px; }
+
+    /* 追加タブ */
+    .add-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 15px; letter-spacing: 3px; color: var(--add);
+      margin-bottom: 12px; display: flex; align-items: center; gap: 8px;
+    }
+    .add-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+    .btn-add {
+      width: 100%; padding: 12px; background: transparent;
+      border: 1px solid var(--add); color: var(--add);
+      border-radius: var(--r); font-family: 'Bebas Neue', sans-serif;
+      font-size: 15px; letter-spacing: 3px; cursor: pointer; margin-top: 8px;
+      transition: background var(--t), box-shadow var(--t), transform var(--t);
+    }
+    .btn-add:hover { background: rgba(0,188,212,0.1); box-shadow: 0 0 16px var(--add-glow); transform: translateY(-1px); }
+    .btn-add:active { transform: translateY(0); }
+    .added-list { margin-top: 10px; }
+    .added-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 10px; background: var(--surface3);
+      border: 1px solid rgba(42,46,66,0.5); border-radius: var(--r);
+      margin-bottom: 6px; animation: slideIn 0.2s ease;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-6px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    .added-name  { font-size: 13px; font-weight: 500; }
+    .added-specs { font-family: 'Share Tech Mono', monospace; font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+    .added-tag {
+      font-size: 8px; font-family: 'Share Tech Mono', monospace; letter-spacing: 1px;
+      background: rgba(0,188,212,0.1); color: var(--add);
+      border: 1px solid rgba(0,188,212,0.3); border-radius: 3px; padding: 2px 6px; flex-shrink: 0;
+    }
+    .err-msg { font-size: 10px; font-family: 'Share Tech Mono', monospace; color: var(--danger); margin-top: 5px; display: none; }
+    .err-msg.show { display: block; }
+
+    /* トースト */
+    #toast {
+      position: fixed; bottom: 22px; left: 50%;
+      transform: translateX(-50%) translateY(60px);
+      background: var(--surface); border: 1px solid var(--add); color: var(--add);
+      font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: 1px;
+      padding: 9px 18px; border-radius: var(--r); box-shadow: 0 4px 20px var(--add-glow);
+      transition: transform 0.28s cubic-bezier(0.22,1,0.36,1), opacity 0.28s;
+      opacity: 0; z-index: 300; pointer-events: none; white-space: nowrap;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    @media (max-width: 440px) {
+      .row3 { flex-direction: column; gap: 8px; }
+      header { padding: 10px 14px; }
+      .tab-btn { padding: 9px 10px; font-size: 12px; }
+      .sub-row { gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="hdr-icon">🔊</div>
+  <div class="hdr-text">
+    <h1>SPEAKER SAFETY CHECK</h1>
+    <p>スピーカー × スタンド 安全判定ツール</p>
+  </div>
+</header>
+
+<nav class="tab-nav">
+  <button class="tab-btn active" onclick="switchTab('judge', this)">⚡ 安全判定</button>
+  <button class="tab-btn" onclick="switchTab('add', this)">＋ 機材を追加</button>
+</nav>
+
+<div id="tab-judge" class="tab-panel active">
+<main>
+
+  <div class="auto-badge">
+    <div class="auto-dot" id="auto-dot"></div>
+    <span id="auto-status">スピーカーとスタンドを選択すると自動判定します</span>
+  </div>
+
+  <div class="card">
+    <div class="card-title">SPEAKER</div>
+    <div class="filter-row field">
+      <label>メーカー絞り込み</label>
+      <select id="filter-spk-brand" style="flex:1;"></select>
+    </div>
+    <div class="field">
+      <label>機種を選択</label>
+      <select id="sel-spk"></select>
+    </div>
+    <div class="row2">
+      <div class="col field">
+        <label>重量（上書き可）</label>
+        <div class="iw">
+          <input id="inp-wt" type="number" min="0" step="0.1" placeholder="—" />
+          <span class="unit">kg</span>
+        </div>
+      </div>
+      <div class="col field">
+        <label>受け穴径（上書き可）</label>
+        <div class="iw">
+          <input id="inp-sock" type="number" min="0" step="0.5" placeholder="—" />
+          <span class="unit">mm</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">STAND</div>
+    <div class="filter-row field">
+      <label>メーカー絞り込み</label>
+      <select id="filter-std-brand" style="flex:1;"></select>
+    </div>
+    <div class="field">
+      <label>機種を選択</label>
+      <select id="sel-std"></select>
+    </div>
+    <div class="row3">
+      <div class="col field">
+        <label>耐荷重（上書き可）</label>
+        <div class="iw">
+          <input id="inp-cap" type="number" min="0" step="0.1" placeholder="—" />
+          <span class="unit">kg</span>
+        </div>
+      </div>
+      <div class="col field">
+        <label>最大高さ（上書き可）</label>
+        <div class="iw">
+          <input id="inp-ht" type="number" min="0" step="1" placeholder="—" />
+          <span class="unit">cm</span>
+        </div>
+      </div>
+      <div class="col field">
+        <label>ポール径（上書き可）</label>
+        <div class="iw">
+          <input id="inp-pole" type="number" min="0" step="0.5" placeholder="—" />
+          <span class="unit">mm</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="result-area">
+    <div class="card">
+      <div class="card-title">RESULT</div>
+      <div class="sub-row">
+        <div class="sub-badge sb-none" id="sb-socket">
+          <div class="sb-key">口径適合</div>
+          <div class="sb-val" id="sb-sock-val">—</div>
+          <div class="sb-note" id="sb-sock-note">—</div>
+        </div>
+        <div class="sub-badge sb-none" id="sb-weight">
+          <div class="sb-key">重量安全</div>
+          <div class="sb-val" id="sb-wt-val">—</div>
+          <div class="sb-note" id="sb-wt-note">—</div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="final-card fc-ok" id="final-card">
+        <div class="final-pre">FINAL JUDGE</div>
+        <div class="final-label" id="final-label">—</div>
+        <div class="reason-list" id="reason-list"></div>
+      </div>
+      <div class="ratio-wrap">
+        <div class="ratio-head">
+          <span>重量比率（スピーカー ÷ 耐荷重）</span>
+          <span id="ratio-pct">— %</span>
+        </div>
+        <div class="ratio-track">
+          <div class="ratio-fill" id="ratio-fill" style="width:0%;"></div>
+        </div>
+      </div>
+      <div class="score-table">
+        <div class="score-row"><span class="sc-key">スピーカー受け穴径</span><span class="sc-val" id="sc-sock">—</span></div>
+        <div class="score-row"><span class="sc-key">スタンドポール径</span><span class="sc-val" id="sc-pole">—</span></div>
+        <div class="score-row"><span class="sc-key">口径差（|穴径 − ポール径|）</span><span class="sc-val" id="sc-diff">—</span></div>
+        <div class="score-row"><span class="sc-key">スピーカー重量</span><span class="sc-val" id="sc-wt">—</span></div>
+        <div class="score-row"><span class="sc-key">スタンド耐荷重</span><span class="sc-val" id="sc-cap">—</span></div>
+        <div class="score-row"><span class="sc-key">スタンド最大高さ</span><span class="sc-val" id="sc-ht">—</span></div>
+        <div class="score-row"><span class="sc-key">重量比率</span><span class="sc-val" id="sc-ratio">—</span></div>
+        <div class="score-row"><span class="sc-key">高さ補正</span><span class="sc-val" id="sc-shift">—</span></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<div id="tab-add" class="tab-panel">
+<main>
+
+  <div class="card">
+    <div class="add-title">SPEAKER 追加</div>
+    <div class="row2">
+      <div class="col field">
+        <label>メーカー (brand)</label>
+        <input id="add-spk-brand" type="text" placeholder="例：JBL" />
+      </div>
+      <div class="col field">
+        <label>型番 (name)</label>
+        <input id="add-spk-name" type="text" placeholder="例：SRX835P" />
+      </div>
+    </div>
+    <div class="row2">
+      <div class="col field">
+        <label>重量</label>
+        <div class="iw">
+          <input id="add-spk-weight" type="number" min="0" step="0.1" placeholder="0.0" />
+          <span class="unit">kg</span>
+        </div>
+      </div>
+      <div class="col field">
+        <label>受け穴径</label>
+        <div class="iw">
+          <input id="add-spk-socket" type="number" min="0" step="0.5" placeholder="35" />
+          <span class="unit">mm</span>
+        </div>
+      </div>
+    </div>
+    <div class="err-msg" id="err-spk">⚠ メーカー・型番・重量・受け穴径を正しく入力してください</div>
+    <button class="btn-add" onclick="addSpeaker()">＋ スピーカーを追加</button>
+    <div class="added-list" id="added-spk-list"></div>
+  </div>
+
+  <div class="card">
+    <div class="add-title">STAND 追加</div>
+    <div class="row2">
+      <div class="col field">
+        <label>メーカー (brand)</label>
+        <input id="add-std-brand" type="text" placeholder="例：K&amp;M" />
+      </div>
+      <div class="col field">
+        <label>型番 (name)</label>
+        <input id="add-std-name" type="text" placeholder="例：21465" />
+      </div>
+    </div>
+    <div class="row3">
+      <div class="col field">
+        <label>耐荷重</label>
+        <div class="iw">
+          <input id="add-std-cap" type="number" min="0" step="0.1" placeholder="0.0" />
+          <span class="unit">kg</span>
+        </div>
+      </div>
+      <div class="col field">
+        <label>最大高さ</label>
+        <div class="iw">
+          <input id="add-std-ht" type="number" min="0" step="1" placeholder="0" />
+          <span class="unit">cm</span>
+        </div>
+      </div>
+      <div class="col field">
+        <label>ポール径</label>
+        <div class="iw">
+          <input id="add-std-pole" type="number" min="0" step="0.5" placeholder="35" />
+          <span class="unit">mm</span>
+        </div>
+      </div>
+    </div>
+    <div class="err-msg" id="err-std">⚠ メーカー・型番・耐荷重・最大高さ・ポール径を正しく入力してください</div>
+    <button class="btn-add" onclick="addStand()">＋ スタンドを追加</button>
+    <div class="added-list" id="added-std-list"></div>
+  </div>
+
+</main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ================================================
+   機材データ
+================================================ */
+const speakers = [
+  { brand: "Electro-Voice", name: "SX300", weight: 14.5, socket: 35 }
+];
+
+const stands = [
+  { brand: "K&M", name: "21300", capacity: 50, height: 218, pole: 35 }
+];
+
+/* ================================================
+   DOM参照
+================================================ */
+const selSpk         = document.getElementById('sel-spk');
+const selStd         = document.getElementById('sel-std');
+const filterSpkBrand = document.getElementById('filter-spk-brand');
+const filterStdBrand = document.getElementById('filter-std-brand');
+const inpWt          = document.getElementById('inp-wt');
+const inpSock        = document.getElementById('inp-sock');
+const inpCap         = document.getElementById('inp-cap');
+const inpHt          = document.getElementById('inp-ht');
+const inpPole        = document.getElementById('inp-pole');
+const resultArea     = document.getElementById('result-area');
+const autoDot        = document.getElementById('auto-dot');
+const autoStatus     = document.getElementById('auto-status');
+
+/* ================================================
+   タブ切り替え
+================================================ */
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+/* ================================================
+   ソート（brand昇順 → name昇順）
+================================================ */
+function sortEquipment(arr) {
+  return [...arr].sort((a, b) => {
+    const bc = a.brand.localeCompare(b.brand, 'ja');
+    return bc !== 0 ? bc : a.name.localeCompare(b.name, 'ja');
+  });
+}
+
+/* ================================================
+   メーカーフィルター構築
+================================================ */
+function buildBrandFilter(arr, sel, keepVal) {
+  const brands = ['ALL', ...new Set(sortEquipment(arr).map(e => e.brand))];
+  sel.innerHTML = '';
+  brands.forEach(b => {
+    const o = document.createElement('option');
+    o.value = b;
+    o.textContent = b === 'ALL' ? '— ALL —' : b;
+    sel.appendChild(o);
+  });
+  sel.value = brands.includes(keepVal) ? keepVal : 'ALL';
+}
+
+/* ================================================
+   プルダウン再構築
+================================================ */
+function rebuildSpeakerOptions() {
+  const brand = filterSpkBrand.value || 'ALL';
+  const prev  = selSpk.value;
+  selSpk.innerHTML = '';
+  const ph = document.createElement('option');
+  ph.value = ''; ph.textContent = '— 機種を選択 —';
+  selSpk.appendChild(ph);
+  sortEquipment(speakers).forEach(sp => {
+    if (brand !== 'ALL' && sp.brand !== brand) return;
+    const idx = speakers.indexOf(sp);
+    const o = document.createElement('option');
+    o.value = idx;
+    o.textContent = `${sp.brand} / ${sp.name}  (${sp.weight}kg / ⌀${sp.socket}mm)`;
+    selSpk.appendChild(o);
+  });
+  selSpk.value = [...selSpk.options].some(o => o.value === prev) ? prev : '';
+}
+
+function rebuildStandOptions() {
+  const brand = filterStdBrand.value || 'ALL';
+  const prev  = selStd.value;
+  selStd.innerHTML = '';
+  const ph = document.createElement('option');
+  ph.value = ''; ph.textContent = '— 機種を選択 —';
+  selStd.appendChild(ph);
+  sortEquipment(stands).forEach(st => {
+    if (brand !== 'ALL' && st.brand !== brand) return;
+    const idx = stands.indexOf(st);
+    const o = document.createElement('option');
+    o.value = idx;
+    o.textContent = `${st.brand} / ${st.name}  (${st.capacity}kg / H${st.height}cm / ⌀${st.pole}mm)`;
+    selStd.appendChild(o);
+  });
+  selStd.value = [...selStd.options].some(o => o.value === prev) ? prev : '';
+}
+
+function rebuildAll() {
+  buildBrandFilter(speakers, filterSpkBrand, filterSpkBrand.value);
+  buildBrandFilter(stands,   filterStdBrand, filterStdBrand.value);
+  rebuildSpeakerOptions();
+  rebuildStandOptions();
+}
+
+/* ================================================
+   口径適合判定
+================================================ */
+function calcSocket(socket, pole) {
+  const diff = Math.abs(socket - pole);
+  const reasons = [];
+  let level;
+  if (diff === 0) {
+    level = 0;
+  } else if (diff <= 1) {
+    level = 1;
+    reasons.push(`口径差が ${diff}mm あります（要確認）`);
+  } else {
+    level = 2;
+    reasons.push(`口径が一致していません（差 ${diff}mm）`);
+    reasons.push('物理的に装着できない可能性があります');
+  }
+  return { diff, level, reasons };
+}
+
+/* ================================================
+   重量安全判定
+================================================ */
+function calcWeight(weight, capacity, height) {
+  const ratio = weight / capacity;
+  let shift = 0;
+  if      (height >= 240) shift = 1.0;
+  else if (height >= 200) shift = 0.5;
+  const score = ratio + shift;
+  const reasons = [];
+  if (ratio > 1.0) {
+    reasons.push(`耐荷重を超えています（${(ratio * 100).toFixed(0)}%）`);
+  } else if (ratio > 0.9) {
+    reasons.push(`耐荷重に近い重量です（${(ratio * 100).toFixed(0)}%）`);
+  }
+  if (shift === 1.0) {
+    reasons.push('高さが高いため不安定です（240cm以上）');
+  } else if (shift === 0.5) {
+    reasons.push('高さがやや高く注意が必要です（200cm以上）');
+  }
+  let level;
+  if      (score < 0.9) level = 0;
+  else if (score < 1.0) level = 1;
+  else                  level = 2;
+  return { ratio, shift, score, level, reasons };
+}
+
+/* ================================================
+   総合判定
+================================================ */
+function calcFinal(sockResult, wtResult, hasSocket) {
+  const allReasons = [];
+  if (hasSocket && sockResult.reasons.length > 0) allReasons.push(...sockResult.reasons);
+  if (wtResult.reasons.length > 0) allReasons.push(...wtResult.reasons);
+  let level;
+  if (hasSocket && sockResult.level === 2) {
+    level = 2;
+  } else {
+    const sockLv = hasSocket ? sockResult.level : 0;
+    level = Math.max(sockLv, wtResult.level);
+  }
+  if (allReasons.length === 0) allReasons.push('全ての項目が安全基準を満たしています');
+  return { level, reasons: allReasons };
+}
+
+/* ================================================
+   自動判定 & 描画
+================================================ */
+function autoJudge() {
+  const weight   = parseFloat(inpWt.value);
+  const socket   = parseFloat(inpSock.value);
+  const capacity = parseFloat(inpCap.value);
+  const height   = parseFloat(inpHt.value) || 0;
+  const pole     = parseFloat(inpPole.value);
+
+  if (!weight || !capacity || weight <= 0 || capacity <= 0) {
+    resultArea.classList.remove('visible');
+    autoDot.classList.remove('active');
+    autoStatus.textContent = 'スピーカーとスタンドを選択すると自動判定します';
+    return;
+  }
+
+  const hasSocket  = !isNaN(socket) && socket > 0 && !isNaN(pole) && pole > 0;
+  const sockResult = hasSocket ? calcSocket(socket, pole) : null;
+  const wtResult   = calcWeight(weight, capacity, height);
+  const final      = calcFinal(sockResult, wtResult, hasSocket);
+
+  const SB_CLS = ['sb-ok', 'sb-warn', 'sb-danger'];
+  const LABEL  = ['OK', '注意', '危険'];
+  const FC_CLS = ['fc-ok', 'fc-warn', 'fc-danger'];
+
+  /* 口径バッジ */
+  const sbSock     = document.getElementById('sb-socket');
+  const sbSockVal  = document.getElementById('sb-sock-val');
+  const sbSockNote = document.getElementById('sb-sock-note');
+  if (hasSocket) {
+    const sl = sockResult.level;
+    sbSock.className = 'sub-badge ' + SB_CLS[sl];
+    sbSockVal.textContent  = LABEL[sl];
+    const notes = ['完全一致', `差 ${sockResult.diff}mm（要確認）`, `差 ${sockResult.diff}mm（装着不可）`];
+    sbSockNote.textContent = notes[sl];
+  } else {
+    sbSock.className = 'sub-badge sb-none';
+    sbSockVal.textContent  = '—';
+    sbSockNote.textContent = '径データなし';
+  }
+
+  /* 重量バッジ */
+  const sbWt     = document.getElementById('sb-weight');
+  const sbWtVal  = document.getElementById('sb-wt-val');
+  const sbWtNote = document.getElementById('sb-wt-note');
+  const wl = wtResult.level;
+  sbWt.className = 'sub-badge ' + SB_CLS[wl];
+  sbWtVal.textContent  = LABEL[wl];
+  const wtNotes = [
+    `比率 ${(wtResult.ratio*100).toFixed(0)}%`,
+    `比率 ${(wtResult.ratio*100).toFixed(0)}%（要注意）`,
+    `比率 ${(wtResult.ratio*100).toFixed(0)}%（超過）`
+  ];
+  sbWtNote.textContent = wtNotes[wl];
+
+  /* 最終判定 */
+  const fc = document.getElementById('final-card');
+  const fl = document.getElementById('final-label');
+  fc.className   = 'final-card ' + FC_CLS[final.level];
+  fl.textContent = LABEL[final.level];
+
+  /* 理由リスト */
+  const rl = document.getElementById('reason-list');
+  const ICONS = ['✓', '⚠', '✕'];
+  rl.innerHTML = final.reasons.map(r =>
+    `<div class="reason-item"><span class="reason-icon">${ICONS[final.level]}</span><span>${escHtml(r)}</span></div>`
+  ).join('');
+
+  /* 比率バー */
+  const pct    = Math.min(wtResult.ratio * 100, 100);
+  const fillEl = document.getElementById('ratio-fill');
+  const barCols = ['var(--ok)', 'var(--warn)', 'var(--danger)'];
+  fillEl.style.width      = pct + '%';
+  fillEl.style.background = barCols[wl];
+  document.getElementById('ratio-pct').textContent = `${(wtResult.ratio * 100).toFixed(1)} %`;
+
+  /* 詳細スコア */
+  document.getElementById('sc-sock').textContent  = hasSocket ? `${socket} mm` : '未入力';
+  document.getElementById('sc-pole').textContent  = hasSocket ? `${pole} mm`   : '未入力';
+  document.getElementById('sc-diff').textContent  = hasSocket ? `${sockResult.diff} mm` : '—';
+  document.getElementById('sc-wt').textContent    = `${weight.toFixed(1)} kg`;
+  document.getElementById('sc-cap').textContent   = `${capacity.toFixed(1)} kg`;
+  document.getElementById('sc-ht').textContent    = height > 0 ? `${height} cm` : '未入力';
+  document.getElementById('sc-ratio').textContent = `${(wtResult.ratio * 100).toFixed(1)} %`;
+  let shiftTxt = 'なし (±0)';
+  if      (wtResult.shift === 1.0) shiftTxt = '危険側 +1段階 (高さ ≥ 240cm)';
+  else if (wtResult.shift === 0.5) shiftTxt = '危険側 +0.5段階 (高さ ≥ 200cm)';
+  document.getElementById('sc-shift').textContent = shiftTxt;
+
+  /* バッジ */
+  autoDot.classList.add('active');
+  const dotLabels = ['自動判定中 — OK', '自動判定中 — 注意', '自動判定中 — 危険'];
+  autoStatus.textContent = dotLabels[final.level];
+
+  resultArea.classList.add('visible');
+}
+
+/* ================================================
+   イベントリスナー
+================================================ */
+filterSpkBrand.addEventListener('change', () => {
+  rebuildSpeakerOptions();
+  inpWt.value = ''; inpSock.value = '';
+  [inpWt, inpSock].forEach(i => i.classList.remove('modified'));
+  autoJudge();
+});
+
+filterStdBrand.addEventListener('change', () => {
+  rebuildStandOptions();
+  inpCap.value = ''; inpHt.value = ''; inpPole.value = '';
+  [inpCap, inpHt, inpPole].forEach(i => i.classList.remove('modified'));
+  autoJudge();
+});
+
+selSpk.addEventListener('change', () => {
+  const idx = selSpk.value;
+  if (idx === '') {
+    inpWt.value = ''; inpSock.value = '';
+    [inpWt, inpSock].forEach(i => i.classList.remove('modified'));
+  } else {
+    const sp = speakers[Number(idx)];
+    inpWt.value = sp.weight; inpSock.value = sp.socket;
+    [inpWt, inpSock].forEach(i => i.classList.remove('modified'));
+  }
+  autoJudge();
+});
+
+selStd.addEventListener('change', () => {
+  const idx = selStd.value;
+  if (idx === '') {
+    inpCap.value = ''; inpHt.value = ''; inpPole.value = '';
+    [inpCap, inpHt, inpPole].forEach(i => i.classList.remove('modified'));
+  } else {
+    const st = stands[Number(idx)];
+    inpCap.value = st.capacity; inpHt.value = st.height; inpPole.value = st.pole;
+    [inpCap, inpHt, inpPole].forEach(i => i.classList.remove('modified'));
+  }
+  autoJudge();
+});
+
+[inpWt, inpSock, inpCap, inpHt, inpPole].forEach(inp => {
+  inp.addEventListener('input', () => {
+    inp.classList.add('modified');
+    autoJudge();
+  });
+});
+
+/* ================================================
+   スピーカー追加
+================================================ */
+function addSpeaker() {
+  const bEl = document.getElementById('add-spk-brand');
+  const nEl = document.getElementById('add-spk-name');
+  const wEl = document.getElementById('add-spk-weight');
+  const sEl = document.getElementById('add-spk-socket');
+  const eEl = document.getElementById('err-spk');
+  const brand  = bEl.value.trim();
+  const name   = nEl.value.trim();
+  const weight = parseFloat(wEl.value);
+  const socket = parseFloat(sEl.value);
+  if (!brand || !name || !weight || weight <= 0 || !socket || socket <= 0) {
+    eEl.classList.add('show'); return;
+  }
+  eEl.classList.remove('show');
+  speakers.push({ brand, name, weight, socket });
+  rebuildAll();
+  const list = document.getElementById('added-spk-list');
+  const item = document.createElement('div');
+  item.className = 'added-item';
+  item.innerHTML = `<div><div class="added-name">${escHtml(brand)} / ${escHtml(name)}</div><div class="added-specs">${weight.toFixed(1)} kg / 受け穴 ⌀${socket} mm</div></div><span class="added-tag">追加済み</span>`;
+  list.appendChild(item);
+  bEl.value = ''; nEl.value = ''; wEl.value = ''; sEl.value = '';
+  showToast(`✓  ${brand} / ${name} を追加しました`);
+}
+
+/* ================================================
+   スタンド追加
+================================================ */
+function addStand() {
+  const bEl = document.getElementById('add-std-brand');
+  const nEl = document.getElementById('add-std-name');
+  const cEl = document.getElementById('add-std-cap');
+  const hEl = document.getElementById('add-std-ht');
+  const pEl = document.getElementById('add-std-pole');
+  const eEl = document.getElementById('err-std');
+  const brand    = bEl.value.trim();
+  const name     = nEl.value.trim();
+  const capacity = parseFloat(cEl.value);
+  const height   = parseFloat(hEl.value);
+  const pole     = parseFloat(pEl.value);
+  if (!brand || !name || !capacity || capacity <= 0 || !height || height <= 0 || !pole || pole <= 0) {
+    eEl.classList.add('show'); return;
+  }
+  eEl.classList.remove('show');
+  stands.push({ brand, name, capacity, height, pole });
+  rebuildAll();
+  const list = document.getElementById('added-std-list');
+  const item = document.createElement('div');
+  item.className = 'added-item';
+  item.innerHTML = `<div><div class="added-name">${escHtml(brand)} / ${escHtml(name)}</div><div class="added-specs">耐荷重 ${capacity.toFixed(1)} kg / H ${height} cm / ポール ⌀${pole} mm</div></div><span class="added-tag">追加済み</span>`;
+  list.appendChild(item);
+  bEl.value = ''; nEl.value = ''; cEl.value = ''; hEl.value = ''; pEl.value = '';
+  showToast(`✓  ${brand} / ${name} を追加しました`);
+}
+
+/* ================================================
+   トースト / エスケープ / 初期化
+================================================ */
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+rebuildAll();
+</script>
+</body>
+</html>
